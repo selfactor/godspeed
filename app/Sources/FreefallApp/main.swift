@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var hotkey: Hotkey?
     var stopHotkey: Hotkey?
     var openHotkey: Hotkey?
+    var toggleHotkey: Hotkey?
     /// The command box as a floating window, when the menu-bar icon cannot hold the popover.
     var commandPanel: NSPanel?
     private var indicatorObserver: AnyCancellable?
@@ -279,12 +280,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         panelWatch = []
     }
 
-    /// Talk (hold), open the command box, and the optional extra stop
-    /// shortcut, from Settings. Esc twice is separate (the input tap) and always on.
+    /// Talk (hold), open the command box, the optional extra stop shortcut,
+    /// and the on/off toggle, from Settings. Esc twice is separate (the input
+    /// tap) and always on.
     func registerShortcuts() {
         hotkey = nil
         stopHotkey = nil
         openHotkey = nil
+        toggleHotkey = nil
         var taken: [String] = []
         let talk = state.companion.talk
         refreshIndicator()  // the tooltip names the chosen talk shortcut
@@ -313,6 +316,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
         }
         state.openShortcutNote = openProblem
+        // The on/off toggle: registered like stop, on its own keys. Failure
+        // to register joins the same note as talk/stop below.
+        if let toggle = c.toggle, !systemHolds(toggle) {
+            let t = Hotkey(id: 4, keyCode: UInt32(toggle.keyCode), modifiers: toggle.carbonModifiers,
+                           down: { [weak self] in self?.state.toggleEnabled() }, up: {})
+            if t.registered { toggleHotkey = t } else { taken.append(toggle.display) }
+        }
         let held = systemHolds(talk)
         state.shortcutNote = !taken.isEmpty
             ? "\(taken.joined(separator: " and ")) is already used by another app. Pick another shortcut."

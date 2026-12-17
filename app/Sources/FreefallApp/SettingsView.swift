@@ -320,21 +320,30 @@ struct SettingsView: View {
         Form {
             Section(header: FormHeader("Keys")) {
                 LabeledContent("Push to talk (hold)") {
-                    ShortcutRecorder(current: state.companion.talk, others: [state.companion.stop, state.companion.open],
+                    ShortcutRecorder(current: state.companion.talk,
+                                     others: [state.companion.stop, state.companion.open, state.companion.toggle],
                                      clearable: false) { s in
                         if let s { state.companion.talk = s }
                     }
                 }
                 LabeledContent("Open the command box") {
-                    ShortcutRecorder(current: state.companion.open, others: [state.companion.talk, state.companion.stop],
+                    ShortcutRecorder(current: state.companion.open,
+                                     others: [state.companion.talk, state.companion.stop, state.companion.toggle],
                                      clearable: true) { s in
                         state.companion.open = s
+                    }
+                }
+                LabeledContent("Turn Freefall on/off") {
+                    ShortcutRecorder(current: state.companion.toggle,
+                                     others: [state.companion.talk, state.companion.stop, state.companion.open],
+                                     clearable: true) { s in
+                        state.companion.toggle = s
                     }
                 }
                 if let note = state.openShortcutNote { Text(note).font(T.callout).foregroundStyle(P.cutaway) }
                 LabeledContent("Stop everything") { Keycap(text: "Esc Esc") }
                 LabeledContent("Also stop with") {
-                    ShortcutRecorder(current: state.companion.stop, others: [state.companion.talk, state.companion.open],
+                    ShortcutRecorder(current: state.companion.stop, others: [state.companion.talk, state.companion.open, state.companion.toggle],
                                      clearable: true) { s in
                         state.companion.stop = s
                     }

@@ -23,6 +23,28 @@ import Testing
         #expect(s.memoryEnabled)
     }
 
+    @Test func toggleShortcutDefaultsRoundTripAndCollisions() {
+        let s = CompanionSettings.load(from: freshDefaults())
+        #expect(s.toggle == Shortcut.defaultToggle)
+        #expect(s.toggle?.display == "⌃⌥⌘Space")
+        // Round trips: a picked shortcut, then explicit none stays none.
+        let d = freshDefaults()
+        var c = CompanionSettings()
+        c.toggle = Shortcut("control+option+cmd+k")!
+        c.save(to: d)
+        #expect(CompanionSettings.load(from: d).toggle == c.toggle)
+        c.toggle = nil
+        c.save(to: d)
+        #expect(CompanionSettings.load(from: d).toggle == nil)
+        // Settings saved before toggle existed get the default; an explicit
+        // null (above) stays none.
+        d.set(Data(#"{"microphoneUID":"USB-1"}"#.utf8), forKey: CompanionSettings.defaultsKey)
+        #expect(CompanionSettings.load(from: d).toggle == Shortcut.defaultToggle)
+        // A toggle on the talk keys falls back to none, like stop/open.
+        d.set(Data(#"{"toggle":{"keyCode":49,"modifiers":["control"]}}"#.utf8), forKey: CompanionSettings.defaultsKey)
+        #expect(CompanionSettings.load(from: d).toggle == nil)
+    }
+
     @Test func settingsRoundTrip() {
         let d = freshDefaults()
         var s = CompanionSettings()

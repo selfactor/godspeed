@@ -62,6 +62,9 @@ public struct Shortcut: Codable, Equatable, Hashable, Sendable {
     /// shortcut where macOS holds ⌃Space for input sources), not ⌃⌥ (the
     /// VoiceOver keys), and none of macOS's own Space shortcuts.
     public static let defaultOpen = Shortcut(keyCode: 49, modifiers: [.shift, .cmd])
+    /// Turn Freefall on/off from any app: ⌃⌥⌘Space. Not ⌃Space or ⌃⌥Space
+    /// (macOS input-source switching), not ⇧⌘Space (opens the command box).
+    public static let defaultToggle = Shortcut(keyCode: 49, modifiers: [.control, .option, .cmd])
 
     public var carbonModifiers: UInt32 { modifiers.reduce(0) { $0 | $1.carbon } }
 

@@ -297,7 +297,8 @@ final class AppState: ObservableObject {
     @Published var companion: CompanionSettings {
         didSet {
             companion.save(to: defaults)
-            if companion.talk != oldValue.talk || companion.stop != oldValue.stop || companion.open != oldValue.open {
+            if companion.talk != oldValue.talk || companion.stop != oldValue.stop || companion.open != oldValue.open
+                || companion.toggle != oldValue.toggle {
                 shortcutsChanged?()
             }
             if companion.memoryEnabled != oldValue.memoryEnabled { sendMemory() }
@@ -736,7 +737,11 @@ final class AppState: ObservableObject {
     private var connectionAttempt = UUID()
 
     /// Start the local brain if needed (and allowed), then open the session.
-    func connect() {
+    /// `startBrain` (the on/off toggle turning back on) starts our brain at a
+    /// local address even when automatic start is off; a foreign listener on
+    /// the port then counts as the user's own external brain, as it does with
+    /// automatic start off. With automatic start on, behavior is unchanged.
+    func connect(startBrain: Bool = false) {
         reconnectWork?.cancel()  // a connect now replaces a scheduled retry
         reconnectWork = nil
         let attempt = UUID()
@@ -770,7 +775,8 @@ final class AppState: ObservableObject {
             return
         }
         status = .connecting
-        guard autoStartBrain, BrainLaunch.localEndpoint(url.absoluteString) != nil else {
+        let wantsOwnBrain = autoStartBrain || startBrain
+        guard wantsOwnBrain, BrainLaunch.localEndpoint(url.absoluteString) != nil else {
             brainNote = brain.running ? nil : externalBrainNote  // keys are never pushed to a brain we did not start
             openSession(at: url)
             return
@@ -783,6 +789,12 @@ final class AppState: ObservableObject {
             switch outcome {
             case .started:
                 self.brainNote = self.brain.movedNote  // nil unless another program held the port
+                self.openSession(at: url, wantsOwnBrain: wantsOwnBrain)
+            case .alreadyRunning where !self.brain.running && startBrain && !self.autoStartBrain:
+                // Turning back on with automatic start off: the listener on
+                // the port is the user's own external brain, the same case
+                // automatic start off connects to on purpose.
+                self.brainNote = self.externalBrainNote
                 self.openSession(at: url)
             case .alreadyRunning where !self.brain.running:
                 // Something this app did not start holds the brain's port: it
@@ -796,7 +808,7 @@ final class AppState: ObservableObject {
                 self.endLiveWithoutSession()
             case .alreadyRunning:
                 self.brainNote = nil
-                self.openSession(at: url)
+                self.openSession(at: url, wantsOwnBrain: wantsOwnBrain)
             case .failed(let why):
                 self.brainNote = why
                 self.status = .unreachable(why)
@@ -889,7 +901,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    func openSession(at url: URL) {
+    func openSession(at url: URL, wantsOwnBrain: Bool = false) {
         session?.close()
         session = nil
         var cfg = SessionConfig()
@@ -897,8 +909,8 @@ final class AppState: ObservableObject {
             // Only the brain this app started, at the address it bound.
             cfg.brainURL = own.url
             cfg.ownerToken = own.token
-        } else if autoStartBrain, BrainLaunch.localEndpoint(url.absoluteString) != nil {
-            // Auto-start on and a local address, but no brain of ours to prove
+        } else if autoStartBrain || wantsOwnBrain, BrainLaunch.localEndpoint(url.absoluteString) != nil {
+            // Auto-start (or a toggle-on) on and a local address, but no brain of ours to prove
             // itself (it exited, or never started): never fall back to a
             // session without the proof.
             let why = BrainLaunch.ownBrainMissingNote
@@ -1177,6 +1189,29 @@ final class AppState: ObservableObject {
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
         session?.userStop()
         cancelFirstLook("Stopped before it finished.")
+    }
+
+    /// The on/off shortcut: park Freefall without quitting, or bring it back.
+    /// Off stops the current task, closes the session, stops the brain this
+    /// app started (a brain someone else runs is left alone), hides the
+    /// buddy, and invalidates the in-flight connection so nothing reconnects
+    /// on its own. On reconnects, starting our brain at a local address even
+    /// when automatic start is off.
+    func toggleEnabled() {
+        if session != nil || brainIsRunning() {
+            stop()
+            connectionAttempt = UUID()  // a pending start/connect completion is stale now
+            reconnectWork?.cancel()
+            reconnectWork = nil
+            session?.close()
+            session = nil
+            status = .off
+            if brainIsRunning() { stopOwnBrain() }
+            overlay.model.visible = false
+        } else {
+            overlay.model.visible = showBuddy
+            connect(startBrain: true)
+        }
     }
 
     /// Ends a first look that did not finish (Stop, a mode change).
