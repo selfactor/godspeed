@@ -51,6 +51,8 @@ GUIDE_HISTORY = 6  # earlier question/answer pairs a Guide follow-up sees
 # Planners with a local process to start before the first request (Codex's
 # app-server). HTTP providers already reuse one pooled connection.
 WARM_VENDORS = {"chatgpt", "codex"}
+# Grounder specs that already run on a local server: local Live keeps them.
+LOCAL_GROUNDERS = {"", "ollama", "openai-compatible", "lmstudio", "vllm"}
 TASK_HISTORY = 6  # earlier requests and how they ended, for follow-ups ("that game", "under that")
 HISTORY_TTL_S = 30 * 60  # an earlier task is context for half an hour
 MAX_MEMORY_CHARS = 2000
@@ -1469,9 +1471,14 @@ class Session:
             try:
                 backend = make_backend(candidate, cfg, silence_ms=cfg.live_silence_ms)
                 grounder = None
-                if cfg.grounder:
+                grounder_spec = cfg.grounder
+                if is_local_live(candidate) and split_spec(grounder_spec)[0] not in LOCAL_GROUNDERS:
+                    # Local Live keeps the screen on this Mac: the same local
+                    # model finds what AX cannot, never the hosted grounder.
+                    grounder_spec = f"ollama:{split_spec(candidate)[1]}"
+                if grounder_spec:
                     try:
-                        grounder = ProviderGrounder(cfg.grounder, cfg)
+                        grounder = ProviderGrounder(grounder_spec, cfg)
                     except Exception:
                         grounder = None
                 ax = self.ax_query if "ax.query" in self.capabilities else None

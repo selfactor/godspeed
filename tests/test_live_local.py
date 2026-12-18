@@ -242,3 +242,26 @@ def test_local_live_starts_while_a_speech_model_keeps_the_voice_on_the_mac():
 
     states = [e["data"] for e in asyncio.run(run()) if e["type"] == "live.state"]
     assert states[0]["on"] is True and states[0]["provider"] == f"ollama:{MODEL}"
+
+
+def test_local_live_grounds_with_the_local_model_not_the_hosted_grounder():
+    from freefall.server.session import Session
+
+    class WS:
+        async def send(self, msg):
+            pass
+
+    async def run(grounder):
+        cfg = config("whisper:small")
+        cfg.live_provider = f"ollama:{MODEL}"
+        cfg.grounder = grounder
+        cfg.base_urls["ollama"] = "http://127.0.0.1:9/v1"  # a provider needs a loopback or https URL
+        s = Session(cfg, ws=WS())
+        await s.live_start()
+        g = s.live.resolver.grounder
+        await s.live_stop()
+        return g.name if g else None
+
+    assert asyncio.run(run("gemini-computer-use:gemini-3.5-flash-lite")) == f"ollama:{MODEL}"
+    assert asyncio.run(run("ollama:other-vision")) == "ollama:other-vision"
+    assert asyncio.run(run("")) is None
