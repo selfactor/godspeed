@@ -142,12 +142,30 @@ public struct SessionCreate: Codable, Equatable, Sendable {
 public enum LiveProviders {
     public static let appDefault = "gemini-live:gemini-live-1"
     public static let appVendors: Set<String> = ["gemini-live", "gemini", "gemini-duplex", "openai-realtime", "realtime", "openai"]
+    /// The brain's local Live backend (src/freefall/live/local.py): speech is
+    /// transcribed on this Mac and only text and frames go to the local server.
+    public static let localVendors: Set<String> = ["ollama", "local"]
+
+    static func vendor(_ spec: String?) -> String? {
+        spec?.split(separator: ":").first.map { $0.lowercased() }
+    }
+
+    /// True when `spec` names the local Live backend: the microphone audio
+    /// never leaves this Mac, so a local speech model does not rule Live out.
+    public static func isLocal(_ spec: String?) -> Bool {
+        vendor(spec).map { localVendors.contains($0) } ?? false
+    }
 
     /// `spec` when the app may use it, else the default.
     public static func forApp(_ spec: String?) -> String {
-        guard let s = spec, let vendor = s.split(separator: ":").first.map(String.init),
-              appVendors.contains(vendor.lowercased()) else { return appDefault }
+        guard let s = spec, let v = vendor(s), appVendors.contains(v) || localVendors.contains(v) else { return appDefault }
         return s
+    }
+
+    /// The Live model for a planner spec: the same local model when the
+    /// planner is Local (`ollama:<model>`), else the saved cloud choice.
+    public static func forApp(_ spec: String?, planner: String) -> String {
+        isLocal(planner) ? planner : forApp(spec)
     }
 }
 

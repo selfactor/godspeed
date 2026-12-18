@@ -39,6 +39,10 @@ LIVE_VENDORS = {
     "qwen": "qwen",
     "qwen-omni": "qwen",
     "dashscope": "qwen",
+    # Local OpenAI-compatible server (Ollama/oMLX/LM Studio) over HTTP chat
+    # calls; see live/local.py. No realtime websocket, nothing leaves the Mac.
+    "ollama": "local",
+    "local": "local",
     "fake": "fake",
 }
 
@@ -49,6 +53,8 @@ def make_backend(spec: str | None, config, **kw) -> LiveBackend:
     if mod is None:
         raise ValueError(f"unknown live provider {vendor!r}; known: {', '.join(sorted(LIVE_VENDORS))}")
     module = importlib.import_module(f"{__name__}.{mod}")
+    if mod == "local":
+        kw.setdefault("vendor", vendor)
     return module.create(model, config, **kw)
 
 
@@ -59,6 +65,12 @@ FALLBACKS: dict[tuple[str, str], tuple[str, ...]] = {
     ("gemini", "gemini-live-1"): ("gemini-live:gemini-4-live",),
     ("interactions", "gemini-live-duplex-1"): ("gemini-live:gemini-live-1", "gemini-live:gemini-4-live"),
 }
+
+
+def is_local_live(spec: str | None) -> bool:
+    """True for the local backend: speech is transcribed on this machine and
+    only text and frames go to a local OpenAI-compatible server."""
+    return LIVE_VENDORS.get(split_spec(spec or DEFAULT_LIVE)[0]) == "local"
 
 
 def fallbacks(spec: str | None) -> tuple[str, ...]:

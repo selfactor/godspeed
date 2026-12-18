@@ -24,6 +24,9 @@ struct SettingsView: View {
     @ViewState var pane: Pane? = .general
     @StateObject var mic = MicrophonePermission()
     @StateObject var appNotes = AppNotesModel()
+    /// The model field applies when it is left as well as on Return: a typed
+    /// model is saved at once, so the running brain must not keep the old one.
+    @FocusState var modelFieldFocused: Bool
     @ViewState var reportNote: String?
     @ViewState var noteApp = ""
     @ViewState var noteText = ""
@@ -181,7 +184,11 @@ struct SettingsView: View {
                         ForEach(BrainLaunch.providers, id: \.name) { Text($0.name).tag($0.name) }
                     }.labelsHidden().frame(width: 110)
                     TextField("", text: $state.model).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 130)
+                        .focused($modelFieldFocused)
                         .onSubmit { state.brainSettingsChanged() }
+                        .onChange(of: modelFieldFocused) { focused in
+                            if !focused && state.providerSpec != state.appliedProviderSpec { state.brainSettingsChanged() }
+                        }
                 }
             }
             ModelPicksNote(provider: state.provider, model: state.model)

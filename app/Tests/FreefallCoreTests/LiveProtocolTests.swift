@@ -42,6 +42,18 @@ import Testing
         #expect(LiveProviders.forApp("gemini-live:gemini-4-live") == "gemini-live:gemini-4-live")
     }
 
+    @Test func localPlannerRunsLiveOnTheSameLocalModel() {
+        let local = "ollama:Qwen4-35B-A3B-4bit:vision-2"
+        #expect(LiveProviders.forApp("gemini-live:gemini-live-1", planner: local) == local)
+        #expect(LiveProviders.forApp(nil, planner: "anthropic:claude-haiku-5-5") == LiveProviders.appDefault)
+        #expect(LiveProviders.forApp(local) == local)
+        #expect(LiveProviders.isLocal(local) && LiveProviders.isLocal("local:x"))
+        #expect(!LiveProviders.isLocal("gemini-live:gemini-live-1") && !LiveProviders.isLocal(nil))
+        // Nothing leaves the Mac and no key is added for it.
+        #expect(Disclosure.recipients(provider: "Local", liveProvider: local, openAIKey: false).isEmpty)
+        #expect(BrainLaunch.brainKeyAccounts(provider: "Local", liveProvider: local) == ["OPENAI_API_KEY"])
+    }
+
     @Test func defaultIsGeminiLive1AndDuplexIsAChoice() {
         #expect(LiveProviders.appDefault == "gemini-live:gemini-live-1")
         #expect(LiveProviders.forApp("gemini-duplex:gemini-live-duplex-1") == "gemini-duplex:gemini-live-duplex-1")
