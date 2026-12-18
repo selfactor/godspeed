@@ -34,3 +34,7 @@ done
 check tools 'actionlint cargo-deny gitleaks python'
 check ci 'actionlint cargo-deny gitleaks python'
 echo "CI tool selection passed"
+# Upstream sync gate (scripts/upstream-sync.sh): conflicted or test-failing
+# merges must leave the current branch untouched. Offline: local temp repos.
+bash scripts/upstream-sync.sh --self-test >/dev/null
+echo "upstream-sync self-test passed"
